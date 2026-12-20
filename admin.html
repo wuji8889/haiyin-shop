@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex,nofollow">
+<title>海音保健 · 店主后台</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif; background:#e8f5e9; color:#1b3a24; }
+  .wrap { max-width:720px; margin:0 auto; padding:16px 12px 40px; }
+  h1 { font-size:22px; margin:8px 0 4px; }
+  .sub { color:#4a6b55; font-size:14px; margin-bottom:16px; }
+  .card { background:#fff; border-radius:14px; padding:16px; margin-bottom:14px; box-shadow:0 1px 4px rgba(0,0,0,.08); }
+  label { display:block; font-size:14px; margin-bottom:6px; color:#33513e; }
+  input { width:100%; padding:12px; font-size:16px; border:1px solid #b9d6c2; border-radius:10px; }
+  button { border:0; border-radius:10px; padding:12px 18px; font-size:16px; cursor:pointer; }
+  .primary { background:#f7d117; color:#1b3a24; font-weight:700; width:100%; margin-top:12px; }
+  .ghost { background:#eef6f0; color:#1b6b3a; }
+  .row { display:flex; gap:10px; align-items:center; }
+  .row .grow { flex:1; }
+  .msg { margin-top:10px; font-size:14px; }
+  .err { color:#b3261e; }
+  .ok { color:#1b6b3a; }
+  .order { border-top:1px solid #e3efe6; padding:14px 0; }
+  .order:first-child { border-top:0; padding-top:2px; }
+  .oid { font-weight:700; font-size:16px; word-break:break-all; }
+  .status { display:inline-block; background:#fff6c9; border-radius:999px; padding:2px 10px; font-size:13px; margin-left:6px; }
+  .line { margin-top:6px; font-size:15px; line-height:1.55; word-break:break-word; }
+  .k { color:#5a7a66; }
+  .addr { background:#f4faf5; border-radius:10px; padding:10px 12px; margin-top:8px; }
+  .actions { display:flex; gap:10px; margin-top:10px; }
+  .actions button, .actions a { flex:1; text-align:center; text-decoration:none; background:#eef6f0; color:#1b6b3a; border-radius:10px; padding:10px; font-size:15px; }
+  .empty { color:#5a7a66; text-align:center; padding:18px 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>海音保健 · 店主后台</h1>
+  <div class="sub">输密钥看订单：买了什么、收货人、电话、地址。密钥只存在这台手机浏览器里。</div>
+
+  <div class="card">
+    <label for="key">店主密钥</label>
+    <input id="key" type="password" autocomplete="current-password" placeholder="粘贴服务器 PI_API_KEY">
+    <button class="primary" id="loadBtn">查看订单</button>
+    <div class="msg" id="msg"></div>
+  </div>
+
+  <div class="card" id="listCard" style="display:none">
+    <div class="row">
+      <div class="grow"><strong id="count"></strong></div>
+      <button class="ghost" id="refreshBtn">刷新</button>
+      <button class="ghost" id="forgetBtn">忘掉密钥</button>
+    </div>
+    <div id="list"></div>
+  </div>
+</div>
+
+<script>
+var BACKEND = 'https://haiyin-api.duckdns.org';
+var KEY_NAME = 'haiyin_admin_key';
+var keyInput = document.getElementById('key');
+var msg = document.getElementById('msg');
+var listCard = document.getElementById('listCard');
+var listEl = document.getElementById('list');
+var countEl = document.getElementById('count');
+
+try { keyInput.value = localStorage.getItem(KEY_NAME) || ''; } catch (e) {}
+
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+  });
+}
+function fmtTime(t) {
+  if (!t) return '';
+  var d = new Date(t);
+  if (isNaN(d.getTime())) return String(t);
+  return d.toLocaleString('zh-CN', { hour12: false });
+}
+function setMsg(text, cls) { msg.textContent = text; msg.className = 'msg ' + (cls || ''); }
+
+function render(orders) {
+  listCard.style.display = '';
+  countEl.textContent = '共 ' + orders.length + ' 单';
+  if (!orders.length) { listEl.innerHTML = '<div class="empty">还没有订单</div>'; return; }
+  listEl.innerHTML = orders.map(function (o, i) {
+    var s = o.shipping || {};
+    var items = (o.items || []).join('、') || '（无商品明细）';
+    var addrText = (s.name || '') + ' ' + (s.phone || '') + ' ' + (s.region || '') + ' ' + (s.detail || '');
+    return '<div class="order">'
+      + '<div><span class="oid">订单 ' + esc(o.orderId) + '</span><span class="status">' + esc(o.status || '') + '</span></div>'
+      + '<div class="line"><span class="k">商品：</span>' + esc(items) + '</div>'
+      + '<div class="line"><span class="k">金额：</span>' + esc(o.totalPi || '') + ' Pi' + (o.totalCny ? '（约 ¥' + esc(o.totalCny) + '）' : '') + '</div>'
+      + '<div class="line"><span class="k">Pi 用户：</span>' + esc(o.piUsername || '未登录/未知') + '</div>'
+      + '<div class="line"><span class="k">下单时间：</span>' + esc(fmtTime(o.createdTime || o.time)) + '</div>'
+      + '<div class="addr"><div class="line"><span class="k">收货人：</span>' + esc(s.name || '') + '</div>'
+      + '<div class="line"><span class="k">电话：</span>' + esc(s.phone || '') + '</div>'
+      + '<div class="line"><span class="k">地区：</span>' + esc(s.region || '') + '</div>'
+      + '<div class="line"><span class="k">详细地址：</span>' + esc(s.detail || '') + '</div></div>'
+      + '<div class="actions">'
+      + (s.phone ? '<a href="tel:' + esc(s.phone) + '">打电话</a>' : '')
+      + '<button type="button" data-copy="' + i + '">复制收货信息</button></div>'
+      + '<span hidden id="addr-' + i + '">' + esc(addrText) + '</span>'
+      + '</div>';
+  }).join('');
+  var btns = listEl.querySelectorAll('[data-copy]');
+  for (var j = 0; j < btns.length; j++) {
+    btns[j].addEventListener('click', function () {
+      var text = document.getElementById('addr-' + this.getAttribute('data-copy')).textContent;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(function () { setMsg('收货信息已复制，可粘贴到快递单。', 'ok'); });
+      } else { setMsg(text, 'ok'); }
+    });
+  }
+}
+
+function load() {
+  var key = keyInput.value.trim();
+  if (!key) { setMsg('先输密钥。', 'err'); return; }
+  setMsg('正在查订单…');
+  fetch(BACKEND + '/api/orders', { headers: { 'x-admin-key': key } })
+    .then(function (res) {
+      if (res.status === 403) throw new Error('密钥不对，看不到订单。');
+      if (!res.ok) throw new Error('后端返回 ' + res.status);
+      return res.json();
+    })
+    .then(function (data) {
+      try { localStorage.setItem(KEY_NAME, key); } catch (e) {}
+      setMsg('查到了。', 'ok');
+      render(data.orders || []);
+    })
+    .catch(function (err) {
+      listCard.style.display = 'none';
+      setMsg(err.message || '连不上后端，稍后再试。', 'err');
+    });
+}
+
+document.getElementById('loadBtn').addEventListener('click', load);
+document.getElementById('refreshBtn').addEventListener('click', load);
+document.getElementById('forgetBtn').addEventListener('click', function () {
+  try { localStorage.removeItem(KEY_NAME); } catch (e) {}
+  keyInput.value = '';
+  listCard.style.display = 'none';
+  setMsg('密钥已从这台手机删掉。', 'ok');
+});
+keyInput.addEventListener('keydown', function (e) { if (e.key === 'Enter') load(); });
+if (keyInput.value) load();
+</script>
+</body>
+</html>
