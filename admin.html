@@ -37,11 +37,11 @@
 <body>
 <div class="wrap">
   <h1>海音保健 · 店主后台</h1>
-  <div class="sub">输店主密码看订单和访问记录：买了什么、收货人、电话、地址、谁进过店。密码只存在这台手机浏览器里。</div>
+  <div class="sub">输店主密码看订单和访问记录：买了什么、收货人、电话、地址、谁进过店。密码不保存，每次打开都要输；离开页面自动清空。</div>
 
   <div class="card">
     <label for="key">店主密码</label>
-    <input id="key" type="password" autocomplete="current-password" placeholder="输店主密码">
+    <input id="key" type="password" autocomplete="off" placeholder="输店主密码">
     <button class="primary" id="loadBtn">查看订单</button>
     <div class="msg" id="msg"></div>
   </div>
@@ -50,7 +50,7 @@
     <div class="row">
       <div class="grow"><strong id="count"></strong></div>
       <button class="ghost" id="refreshBtn">刷新</button>
-      <button class="ghost" id="forgetBtn">忘掉密码</button>
+      <button class="ghost" id="forgetBtn">退出清空</button>
     </div>
     <div id="list"></div>
   </div>
@@ -63,7 +63,6 @@
 
 <script>
 var BACKEND = 'https://haiyin-api.duckdns.org';
-var KEY_NAME = 'haiyin_admin_key';
 var keyInput = document.getElementById('key');
 var msg = document.getElementById('msg');
 var listCard = document.getElementById('listCard');
@@ -73,7 +72,7 @@ var visitCard = document.getElementById('visitCard');
 var visitsEl = document.getElementById('visits');
 var visitCountEl = document.getElementById('visitCount');
 
-try { keyInput.value = localStorage.getItem(KEY_NAME) || ''; } catch (e) {}
+try { localStorage.removeItem('haiyin_admin_key'); } catch (e) {}
 
 function esc(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
@@ -148,7 +147,6 @@ function load() {
   }
   Promise.all([get('/api/orders'), get('/api/visits').catch(function () { return { visits: [] }; })])
     .then(function (r) {
-      try { localStorage.setItem(KEY_NAME, key); } catch (e) {}
       setMsg('查到了。', 'ok');
       render(r[0].orders || []);
       renderVisits(r[1].visits || []);
@@ -162,15 +160,20 @@ function load() {
 
 document.getElementById('loadBtn').addEventListener('click', load);
 document.getElementById('refreshBtn').addEventListener('click', load);
-document.getElementById('forgetBtn').addEventListener('click', function () {
-  try { localStorage.removeItem(KEY_NAME); } catch (e) {}
+function clearAll() {
   keyInput.value = '';
+  listEl.innerHTML = ''; visitsEl.innerHTML = '';
+  countEl.textContent = ''; visitCountEl.textContent = '';
   listCard.style.display = 'none';
   visitCard.style.display = 'none';
-  setMsg('密码已从这台手机删掉。', 'ok');
+}
+document.getElementById('forgetBtn').addEventListener('click', function () {
+  clearAll();
+  setMsg('已退出，订单和密码已清空。', 'ok');
 });
+document.addEventListener('visibilitychange', function () { if (document.hidden) clearAll(); });
+window.addEventListener('pagehide', clearAll);
 keyInput.addEventListener('keydown', function (e) { if (e.key === 'Enter') load(); });
-if (keyInput.value) load();
 </script>
 </body>
 </html>
