@@ -55,6 +55,12 @@
     <div id="list"></div>
   </div>
 
+  <div class="card" id="a2uCard" style="display:none">
+    <strong id="a2uCount"></strong>
+    <div class="sub">测试网登录授权的人。付满 5 个不同钱包，才能申请主网钱包。</div>
+    <div id="a2u"></div>
+  </div>
+
   <div class="card" id="visitCard" style="display:none">
     <strong id="visitCount"></strong>
     <div id="visits"></div>
@@ -71,6 +77,9 @@ var countEl = document.getElementById('count');
 var visitCard = document.getElementById('visitCard');
 var visitsEl = document.getElementById('visits');
 var visitCountEl = document.getElementById('visitCount');
+var a2uCard = document.getElementById('a2uCard');
+var a2uEl = document.getElementById('a2u');
+var a2uCountEl = document.getElementById('a2uCount');
 
 try { localStorage.removeItem('haiyin_admin_key'); } catch (e) {}
 
@@ -134,6 +143,32 @@ function renderVisits(visits) {
   }).join('');
 }
 
+function renderA2u(users) {
+  a2uCard.style.display = '';
+  var paid = users.filter(function(u){return u.alreadyPaid;}).length;
+  a2uCountEl.textContent = '测试网付款名单 ' + users.length + ' 人，已付 ' + paid + ' / 5';
+  if (!users.length) { a2uEl.innerHTML = '<div class="empty">还没有人登录授权</div>'; return; }
+  a2uEl.innerHTML = users.map(function (u) {
+    var tail = u.walletAddress ? u.walletAddress.slice(-6) : '无钱包';
+    var btn = u.alreadyPaid ? '<span class="status">已付</span>'
+      : (u.hasWallet ? '<button type="button" class="ghost" data-pay="' + esc(u.uid) + '">付 0.01 测试币</button>' : '<span class="status">没授权钱包</span>');
+    return '<div class="order"><div class="line"><strong>' + esc(u.username || u.uid) + '</strong> · 钱包尾号 ' + esc(tail) + '</div>'
+      + '<div class="line"><span class="k">登录：</span>' + esc(fmtTime(u.time)) + '</div>'
+      + '<div class="actions">' + btn + '</div></div>';
+  }).join('');
+  var btns = a2uEl.querySelectorAll('[data-pay]');
+  for (var j = 0; j < btns.length; j++) {
+    btns[j].addEventListener('click', function () {
+      var uid = this.getAttribute('data-pay');
+      this.disabled = true; this.textContent = '付款中…';
+      fetch(BACKEND + '/api/a2u/pay', { method: 'POST', headers: { 'x-admin-key': keyInput.value.trim(), 'Content-Type': 'application/json' }, body: JSON.stringify({ uid: uid }) })
+        .then(function(r){ return r.json(); })
+        .then(function(r){ setMsg(r.ok ? '付好了。' : ('没付成：' + (r.error || '')), r.ok ? 'ok' : 'err'); load(); })
+        .catch(function(){ setMsg('连不上后端，稍后再试。', 'err'); load(); });
+    });
+  }
+}
+
 function load() {
   var key = keyInput.value.trim();
   if (!key) { setMsg('先输密码。', 'err'); return; }
@@ -145,15 +180,17 @@ function load() {
       return res.json();
     });
   }
-  Promise.all([get('/api/orders'), get('/api/visits').catch(function () { return { visits: [] }; })])
+  Promise.all([get('/api/orders'), get('/api/visits').catch(function () { return { visits: [] }; }), get('/api/a2u/users').catch(function () { return { users: [] }; })])
     .then(function (r) {
       setMsg('查到了。', 'ok');
       render(r[0].orders || []);
       renderVisits(r[1].visits || []);
+      renderA2u(r[2].users || []);
     })
     .catch(function (err) {
       listCard.style.display = 'none';
       visitCard.style.display = 'none';
+      a2uCard.style.display = 'none';
       setMsg(err.message || '连不上后端，稍后再试。', 'err');
     });
 }
@@ -162,10 +199,11 @@ document.getElementById('loadBtn').addEventListener('click', load);
 document.getElementById('refreshBtn').addEventListener('click', load);
 function clearAll() {
   keyInput.value = '';
-  listEl.innerHTML = ''; visitsEl.innerHTML = '';
-  countEl.textContent = ''; visitCountEl.textContent = '';
+  listEl.innerHTML = ''; visitsEl.innerHTML = ''; a2uEl.innerHTML = '';
+  countEl.textContent = ''; visitCountEl.textContent = ''; a2uCountEl.textContent = '';
   listCard.style.display = 'none';
   visitCard.style.display = 'none';
+  a2uCard.style.display = 'none';
 }
 document.getElementById('forgetBtn').addEventListener('click', function () {
   clearAll();
