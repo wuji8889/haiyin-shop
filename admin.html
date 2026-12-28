@@ -151,8 +151,8 @@ function renderA2u(users) {
   var today=new Date().toDateString(); a2uEl.innerHTML = users.filter(function(u){return u.hasWallet||new Date(u.time).toDateString()===today;}).map(function (u) {
     var tail = u.walletAddress ? u.walletAddress.slice(-6) : '无钱包';
     var btn = u.alreadyPaid ? '<span class="status">已付</span>'
-      : (u.hasWallet ? '<button type="button" class="ghost" data-pay="' + esc(u.uid) + '">付 0.01 测试币</button>' : '<span class="status">没授权钱包</span>');
-    return '<div class="order"><div class="line"><strong>' + esc(u.username || u.uid) + '</strong> · 钱包尾号 ' + esc(tail) + '</div>'
+      : (u.hasWallet ? '<button type="button" class="ghost" data-pay="' + esc(u.uid) + '">付 0.01 测试币</button>' : '');
+    return '<div class="order"><div class="line"><strong>' + esc(u.username || u.uid) + '</strong></div>'
       + '<div class="line"><span class="k">登录：</span>' + esc(fmtTime(u.time)) + '</div>'
       + '<div class="actions">' + btn + '</div></div>';
   }).join('');
