@@ -146,9 +146,9 @@ function renderVisits(visits) {
 function renderA2u(users) {
   a2uCard.style.display = '';
   var paid = users.filter(function(u){return u.alreadyPaid;}).length;
-  a2uCountEl.textContent = '测试网付款名单 ' + users.length + ' 人，已付 ' + paid + ' / 5';
+  a2uCountEl.textContent = '登录名单共 ' + users.length + ' 人（只显示今天和有钱包的），已付测试币 ' + paid + ' / 5';
   if (!users.length) { a2uEl.innerHTML = '<div class="empty">还没有人登录授权</div>'; return; }
-  a2uEl.innerHTML = users.map(function (u) {
+  var today=new Date().toDateString(); a2uEl.innerHTML = users.filter(function(u){return u.hasWallet||new Date(u.time).toDateString()===today;}).map(function (u) {
     var tail = u.walletAddress ? u.walletAddress.slice(-6) : '无钱包';
     var btn = u.alreadyPaid ? '<span class="status">已付</span>'
       : (u.hasWallet ? '<button type="button" class="ghost" data-pay="' + esc(u.uid) + '">付 0.01 测试币</button>' : '<span class="status">没授权钱包</span>');
